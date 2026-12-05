@@ -19,8 +19,22 @@ app.get('/health', (_req, res) => {
 // Bila env tidak diset, diturunkan dari Host request (wss://<host>/relay)
 // — cukup untuk uji lokal; di produksi PUBLIC_WSS_URL wajib diisi.
 app.post('/voice', (req, res) => {
+  const host = req.get('host');
+  // Host kosong + PUBLIC_WSS_URL tidak di-set: JANGAN bangun URL
+  // "wss://undefined/relay" — tolak dengan 500 + pesan yang jelas.
+  if (!process.env.PUBLIC_WSS_URL && !host) {
+    console.error(
+      'POST /voice ditolak: header Host kosong dan PUBLIC_WSS_URL tidak di-set — tidak bisa membangun URL relay.'
+    );
+    return res
+      .status(500)
+      .type('text/plain')
+      .send(
+        'Konfigurasi relay belum lengkap: header Host kosong dan PUBLIC_WSS_URL tidak di-set.'
+      );
+  }
   const wssUrl =
-    process.env.PUBLIC_WSS_URL || `wss://${req.get('host')}/relay`;
+    process.env.PUBLIC_WSS_URL || `wss://${host}/relay`;
   try {
     const twiml = buildTwiml(wssUrl);
     res.type('text/xml').status(200).send(twiml);
