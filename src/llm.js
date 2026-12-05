@@ -51,7 +51,12 @@ const ITEM_KEYWORDS = [
 function parseQty(text) {
   const digit = text.match(/(\d{1,2})/);
   if (digit) return parseInt(digit[1], 10);
-  for (const [word, value] of Object.entries(NUMBER_WORDS)) {
+  // Urutkan kata angka dari yang terpanjang dulu: "dua belas" harus dicek
+  // SEBELUM "dua", kalau tidak "dua belas" salah terbaca sebagai 2.
+  const words = Object.entries(NUMBER_WORDS).sort(
+    (a, b) => b[0].length - a[0].length
+  );
+  for (const [word, value] of words) {
     if (text.includes(word)) return value;
   }
   return 1;
@@ -86,8 +91,13 @@ function mockGenerate({ history }) {
     (lastUser && (lastUser.text || lastUser.content)) || ''
   ).toLowerCase();
 
-  // 1. Pesanan: "pesan" / nama item + angka.
-  if (text.includes('pesan') || text.includes('mau') || text.includes('beli')) {
+  // 1. Pesanan: "pesan" / "tambah" / nama item + angka.
+  if (
+    text.includes('pesan') ||
+    text.includes('mau') ||
+    text.includes('beli') ||
+    text.includes('tambah')
+  ) {
     const items = detectOrderItems(text);
     if (items.length > 0) {
       return {
