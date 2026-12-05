@@ -7,10 +7,12 @@
 // penghapusan ini masih keburu) supaya test deterministik dan tidak
 // memanggil API berbayar bila key kebetulan ter-set di shell.
 delete process.env.GEMINI_API_KEY;
+delete process.env.PUBLIC_WSS_URL;
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,6 +129,45 @@ test('e2e: simulasi panggilan demo lewat WS /relay', async () => {
     } else {
       fs.writeFileSync(ORDERS_FILE, JSON.stringify(backup, null, 2) + '\n', 'utf8');
     }
+    if (listening) {
+      await new Promise((resolve) => server.close(() => resolve()));
+    }
+    releaseLock();
+  }
+});
+
+// C5 — POST /voice dengan header Host kosong dan PUBLIC_WSS_URL tidak
+// di-set: JANGAN kembalikan "wss://undefined/relay", tapi 500 + pesan jelas.
+// (Header Host yang hilang total sudah ditolak Node dengan 400 sebelum
+// sampai ke Express; yang dites di sini nilai Host yang kosong.)
+test('POST /voice header Host kosong: 500, tanpa wss://undefined', async () => {
+  const releaseLock = await acquireLock();
+  let listening = false;
+  try {
+    await new Promise((resolve) => server.listen(0, resolve));
+    listening = true;
+    const port = server.address().port;
+
+    const raw = await new Promise((resolve, reject) => {
+      const socket = net.connect(port, '127.0.0.1', () => {
+        socket.write(
+          'POST /voice HTTP/1.1\r\n' +
+            'Host:\r\n' +
+            'Content-Type: application/x-www-form-urlencoded\r\n' +
+            'Content-Length: 0\r\n' +
+            'Connection: close\r\n\r\n'
+        );
+      });
+      let buf = '';
+      socket.on('data', (d) => (buf += d.toString()));
+      socket.on('end', () => resolve(buf));
+      socket.on('error', reject);
+    });
+
+    assert.match(raw, /HTTP\/1\.1 500/);
+    assert.match(raw, /header Host kosong dan PUBLIC_WSS_URL tidak di-set/);
+    assert.doesNotMatch(raw, /wss:\/\/undefined/);
+  } finally {
     if (listening) {
       await new Promise((resolve) => server.close(() => resolve()));
     }
