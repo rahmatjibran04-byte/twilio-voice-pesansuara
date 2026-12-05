@@ -39,7 +39,7 @@ Key design decisions:
 
 - **One greeting only.** The `<ConversationRelay>` TwiML deliberately has no `welcomeGreeting` attribute — the agent sends the greeting once over the WebSocket when `setup` arrives. An earlier version had both and callers would have heard the greeting twice.
 - **LLM is swappable.** With `GEMINI_API_KEY` set, the agent uses real Gemini function calling; without it, a deterministic keyword-based mock runs instead, so the full flow works (and is tested) with zero cost.
-- **Orders are plain JSON.** `data/orders.json` is the order store. Order numbers are sequential (`DM-0001`, `DM-0002`, …). Delivery is a flat Rp10.000, free above Rp100.000 subtotal.
+- **Orders are plain JSON.** `data/orders.json` is the order store. Order numbers are sequential (`DM-0001`, `DM-0002`, …). Delivery is a flat Rp10.000, gratis ongkir bila subtotal ≥ Rp100.000.
 - **Indonesian first.** STT/TTS language is `id-ID` (Google), the system prompt and all spoken replies are Bahasa Indonesia, and STT hints include the menu names (`cheese cake, brownies lumer, puding karamel, es kopi gula aren, Dapur Manis`).
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the call flow, the agent state machine, and the Conversation Relay WebSocket message formats.
