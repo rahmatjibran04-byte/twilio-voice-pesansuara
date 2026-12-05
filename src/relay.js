@@ -63,8 +63,6 @@ export async function handleRelayMessage(ws, state, message) {
       log(message.callSid, 'setup', `from=${message.from} to=${message.to}`);
       // Sapaan pembuka via WebSocket (per spek Tim 33). TwiML SENGAJA
       // tanpa welcomeGreeting, supaya sapaan hanya sekali dari agen.
-      // Tandai greeted agar turn pertama penelepon tidak mengulang sapaan.
-      state.session.greeted = true;
       sendText(ws, GREETING, true);
       break;
     }
