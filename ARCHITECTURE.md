@@ -45,7 +45,6 @@ session = {
   callSid, from,
   history: [],                       // [{ role: 'user'|'assistant', content }]
   order: { items: [], address: null, name: null },
-  greeted: false,
   awaiting: null | 'address',        // set after take_order succeeds without address
 }
 ```
@@ -58,7 +57,7 @@ Turn flow (`handleUserText` → `generateReply`):
 4. **Reply composition.** Priority: confirmation (terminal) > order summary > menu > raw LLM text > fallback "Maaf, boleh diulang?".
 5. **Done.** `done=true` only after `confirm_order` succeeds (`order.status === 'confirmed'` + an order number exists). `src/relay.js` then sends the `end` message to Twilio.
 
-The greeting is **not** part of the agent: `src/relay.js` sends `GREETING` ("Halo, selamat datang di Dapur Manis. Silakan sebut pesanan Anda.") as a `text` message when `setup` arrives, and marks `session.greeted = true` so the first user turn is processed directly. The TwiML deliberately omits `welcomeGreeting` — having both would greet the caller twice (fixed 5 Dec 2026, see `test/TEST-REPORT.md`).
+The greeting is **not** part of the agent: `src/relay.js` sends `GREETING` ("Halo, selamat datang di Dapur Manis. Silakan sebut pesanan Anda.") as a `text` message when `setup` arrives, and the first user turn is then processed directly. There is no `greeted` flag in the session — it was removed (see `test/TEST-REPORT.md`, fix C4). The TwiML deliberately omits `welcomeGreeting` — having both would greet the caller twice (fixed 5 Dec 2026, see `test/TEST-REPORT.md`).
 
 ## Conversation Relay WebSocket messages
 
@@ -71,7 +70,7 @@ Protocol reference (read 5 Dec 2026, followed as-is):
 
 | Type | Shape | Handling |
 | --- | --- | --- |
-| `setup` | `{ type, sessionId, callSid, from, to, … }` — sent once when the socket opens | Create session, mark greeted, send greeting text |
+| `setup` | `{ type, sessionId, callSid, from, to, … }` — sent once when the socket opens | Create session, send greeting text |
 | `prompt` | `{ type, voicePrompt, lang, last }` — caller transcript; `last=true` means they finished speaking | Partial prompts (`last=false`) are ignored; final prompts go to the agent, reply sent back as one `text` token (`last=true`), then `end` if done |
 | `interrupt` | `{ type, utteranceUntilInterrupt, durationUntilInterruptMs }` | Flag recorded only — replies are single tokens today, so there is no stream to stop; streaming replies are a future change |
 | `dtmf` | `{ type, digit }` | Logged only, no action |
@@ -91,7 +90,7 @@ Defined in `src/tools.js`, declared to the LLM in Gemini function-calling format
 
 | Tool | What it does |
 | --- | --- |
-| `get_menu` | Returns the full menu from `data/menu.json` (items, prices, variants, opening hours 09:00–21:00 Asia/Jakarta, delivery fee Rp10.000, free above Rp100.000 subtotal) |
+| `get_menu` | Returns the full menu from `data/menu.json` (items, prices, variants, opening hours 09:00–21:00 Asia/Jakarta, delivery fee Rp10.000, gratis ongkir bila subtotal ≥ Rp100.000) |
 | `take_order` | Validates and prices `{ items: [{ id\|name, variant?, qty 1–20 }] }`; computes subtotal, shipping, total |
 | `confirm_order` | Requires items + address; persists the order to `data/orders.json` with the next `DM-####` number and `status: "confirmed"` |
 
