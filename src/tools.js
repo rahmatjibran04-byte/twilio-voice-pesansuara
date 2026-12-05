@@ -265,12 +265,28 @@ export function takeOrder(order, items) {
     lines.push(result.line);
   }
 
-  const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  // GABUNGKAN ke pesanan yang sudah ada — JANGAN replace order.items.
+  // Baris dengan id+varian yang sama: qty ditambah; id+varian berbeda:
+  // baris baru. Lalu hitung ulang subtotal/ongkir/total dari gabungan.
+  const existing = Array.isArray(order.items) ? order.items : [];
+  for (const line of lines) {
+    const same = existing.find(
+      (e) => e.id === line.id && (e.variant ?? null) === (line.variant ?? null)
+    );
+    if (same) {
+      same.qty += line.qty;
+      same.lineTotal = same.price * same.qty;
+    } else {
+      existing.push(line);
+    }
+  }
+
+  const subtotal = existing.reduce((sum, line) => sum + line.lineTotal, 0);
   const shipping =
     subtotal >= menu.freeShippingMinSubtotal ? 0 : menu.shippingFee;
   const total = subtotal + shipping;
 
-  order.items = lines;
+  order.items = existing;
   order.subtotal = subtotal;
   order.shipping = shipping;
   order.total = total;
