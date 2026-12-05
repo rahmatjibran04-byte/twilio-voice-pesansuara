@@ -17,13 +17,43 @@ function ordersFile(dataDir) {
 }
 
 export function loadOrders(dataDir) {
+  const file = ordersFile(dataDir);
+  let raw;
   try {
-    const raw = fs.readFileSync(ordersFile(dataDir), 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (_err) {
-    return [];
+    raw = fs.readFileSync(file, 'utf8');
+  } catch (err) {
+    // File belum ada (toko baru): mulai dari [] — ini normal, bukan korup.
+    if (err.code === 'ENOENT') return [];
+    throw err;
   }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    return quarantineCorrupt(file, `JSON tidak valid: ${err.message}`);
+  }
+  if (!Array.isArray(parsed)) {
+    return quarantineCorrupt(file, 'isi bukan array JSON');
+  }
+  return parsed;
+}
+
+// File korup: JANGAN diam-diam reset. Log peringatan keras, pindahkan
+// file korup ke orders.json.corrupt-<timestamp>, lalu mulai dari [].
+function quarantineCorrupt(file, reason) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const corruptFile = `${file}.corrupt-${stamp}`;
+  try {
+    fs.renameSync(file, corruptFile);
+    console.warn(
+      `PERINGATAN: ${file} korup (${reason}) — file dipindahkan ke ${corruptFile}, mulai dari daftar pesanan kosong.`
+    );
+  } catch (moveErr) {
+    console.warn(
+      `PERINGATAN: ${file} korup (${reason}) — gagal memindahkan file korup (${moveErr.message}), mulai dari daftar pesanan kosong.`
+    );
+  }
+  return [];
 }
 
 export function saveOrder(order, dataDir) {
